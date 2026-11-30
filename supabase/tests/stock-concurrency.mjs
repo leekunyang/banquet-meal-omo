@@ -98,7 +98,7 @@ try {
     select qty from public.inventory_lots where id = '${slug}';
   `);
   assert.equal(current, '1\n1\n1', 'only the pickup order reserved the last portion');
-  console.log('Pickup and POS contention: only one transaction gets the final portion.');
+  process.stdout.write('Pickup and POS contention: only one transaction gets the final portion.\n');
 } finally {
   if (first && !first.child.stdin.writableEnded) first.child.stdin.end('rollback;\n');
   await Promise.all([first?.done, second?.done]);
