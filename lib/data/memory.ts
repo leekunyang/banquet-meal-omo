@@ -96,10 +96,16 @@ function reservedQty(s: Store, lotId: string): number {
   return s.reservations.filter((r) => r.lotId === lotId).reduce((sum, r) => sum + r.qty, 0);
 }
 
+function lotsAt(s: Store, productId: string, locationId: string): InventoryLot[] {
+  return s.lots.filter((lot) => lot.productId === productId && lot.locationId === locationId);
+}
+
+function unreservedQty(s: Store, lot: InventoryLot): number {
+  return lot.qty - reservedQty(s, lot.id);
+}
+
 function availableAt(s: Store, productId: string, locationId: string): number {
-  return s.lots
-    .filter((l) => l.productId === productId && l.locationId === locationId)
-    .reduce((sum, l) => sum + l.qty - reservedQty(s, l.id), 0);
+  return lotsAt(s, productId, locationId).reduce((sum, lot) => sum + unreservedQty(s, lot), 0);
 }
 
 function withStock(s: Store, p: Product): ProductWithStock {
@@ -110,8 +116,8 @@ function withStock(s: Store, p: Product): ProductWithStock {
 
 /** First-expiry-first-out lots with free quantity at a location. */
 function fefoLots(s: Store, productId: string, locationId: string): InventoryLot[] {
-  return s.lots
-    .filter((l) => l.productId === productId && l.locationId === locationId && l.qty - reservedQty(s, l.id) > 0)
+  return lotsAt(s, productId, locationId)
+    .filter((lot) => unreservedQty(s, lot) > 0)
     .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn));
 }
 
@@ -221,7 +227,7 @@ export const memoryRepo: Repo = {
       let need = qty;
       for (const lot of fefoLots(s, product.id, locationId)) {
         if (need === 0) break;
-        const take = Math.min(need, lot.qty - reservedQty(s, lot.id));
+        const take = Math.min(need, unreservedQty(s, lot));
         s.reservations.push({ orderId: id, lotId: lot.id, qty: take });
         need -= take;
       }
@@ -387,7 +393,7 @@ export const memoryRepo: Repo = {
       let need = qty;
       for (const lot of fefoLots(s, product.id, locationId)) {
         if (need === 0) break;
-        const take = Math.min(need, lot.qty - reservedQty(s, lot.id));
+        const take = Math.min(need, unreservedQty(s, lot));
         lot.qty -= take;
         need -= take;
       }
